@@ -79,7 +79,18 @@ def revise(csp, x, y, domains):
     - Si elimina elementos mientras recorre una lista, itere sobre una copia.
     """
     # TODO: Add your code here
-    raise NotImplementedError
+    cambio = False
+    # recorro una copia porque voy a borrar de domains[x]
+    for valor_x in list(domains[x]):
+        tiene_soporte = False
+        for valor_y in domains[y]:
+            if csp.compatible(x, valor_x, y, valor_y):
+                tiene_soporte = True
+                break
+        if not tiene_soporte:
+            domains[x].remove(valor_x)
+            cambio = True
+    return cambio
     # FIN DEL BLOQUE DEL ESTUDIANTE
 
 
@@ -94,7 +105,22 @@ def ac3(csp, domains):
     - revise(csp, x, y, domains) retorna si modificó domains[x].
     """
     # TODO: Add your code here
-    raise NotImplementedError
+    # al inicio van todos los arcos (x, y) en las dos direcciones
+    cola = deque()
+    for x in csp.variables:
+        for y in csp.neighbors[x]:
+            cola.append((x, y))
+
+    while cola:
+        x, y = cola.popleft()
+        if revise(csp, x, y, domains):
+            if len(domains[x]) == 0:
+                return False
+            # x perdió valores, entonces se vuelven a revisar los arcos que llegan a x
+            for z in csp.neighbors[x]:
+                if z != y and (z, x) not in cola:
+                    cola.append((z, x))
+    return True
     # FIN DEL BLOQUE DEL ESTUDIANTE
 
 
@@ -108,7 +134,29 @@ def select_unassigned_variable(csp, assignment, domains):
       original para los desempates.
     """
     # TODO: Add your code here
-    raise NotImplementedError
+    mejor = None
+    mejor_restantes = None
+    mejor_grado = None
+    for x in csp.variables:
+        if x in assignment:
+            continue
+        # MRV: cuantos valores siguen siendo compatibles con lo ya asignado
+        restantes = 0
+        for valor in domains[x]:
+            if csp.consistent(x, valor, assignment):
+                restantes += 1
+        # grado: vecinos que todavia no tienen franja
+        grado = 0
+        for vecino in csp.neighbors[x]:
+            if vecino not in assignment:
+                grado += 1
+        # con < y > estrictos se queda la primera variable en caso de empate
+        if mejor is None or restantes < mejor_restantes or (
+                restantes == mejor_restantes and grado > mejor_grado):
+            mejor = x
+            mejor_restantes = restantes
+            mejor_grado = grado
+    return mejor
     # FIN DEL BLOQUE DEL ESTUDIANTE
 
 
@@ -126,5 +174,28 @@ def order_domain_values(csp, variable, assignment, domains):
       sin modificar los dominios.
     """
     # TODO: Add your code here
-    raise NotImplementedError
+    candidatos = []
+    for valor in domains[variable]:
+        if csp.consistent(variable, valor, assignment):
+            candidatos.append(valor)
+
+    pendientes = []
+    for vecino in csp.neighbors[variable]:
+        if vecino not in assignment:
+            pendientes.append(vecino)
+
+    # para cada candidato cuento cuantos valores les quitaria a los vecinos pendientes
+    descartes = {}
+    for valor in candidatos:
+        total = 0
+        for vecino in pendientes:
+            for valor_vecino in domains[vecino]:
+                # solo cuentan los valores del vecino que aun eran posibles
+                if csp.consistent(vecino, valor_vecino, assignment) and \
+                        not csp.compatible(variable, valor, vecino, valor_vecino):
+                    total += 1
+        descartes[valor] = total
+
+    # sorted es estable, asi que en los empates se conserva el orden original
+    return sorted(candidatos, key=lambda valor: descartes[valor])
     # FIN DEL BLOQUE DEL ESTUDIANTE
